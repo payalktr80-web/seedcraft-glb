@@ -27,6 +27,28 @@ game's world generator, every version from 1.20 to 26.4, that runs in your brows
 > **Unofficial.** NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 > Minecraft is a trademark of Mojang. This repository contains **no game files**: see "How it works" below.
 
+## 🧊 3D `.glb` map export & selection system
+
+This fork adds an interactive 2D/3D selection system and Three.js binary **`.glb`** (glTF 2.0) map export to the Explorer.
+
+- **Live demo:** [payalktr80-web.github.io/seedcraft-glb/explorer/](https://payalktr80-web.github.io/seedcraft-glb/explorer/)
+- **Where to find the button:**
+  - **Desktop:** Click the green **Download .glb** button in the bottom-right corner of the map (next to the `+`/`−` zoom buttons), or use the **Export 3D (.glb)** panel open at the top-left directly under **Seed** / **Go to**.
+  - **Mobile:** Tap the green **Download .glb** button right above **Map / 3D / Fly**, or open **Seed and controls** where **Export 3D (.glb)** sits at the top.
+- **Real binary `.glb`:** Built with Three.js `GLTFExporter` (`binary: true`), padded pixel-art texture atlases (`OPAQUE` / `MASK` cutout / `BLEND` translucent / emissive), validated `glTF` v2 header + `JSON` and `BIN` chunks, `model/gltf-binary` download MIME type, and an interactive **Preview 3D** dialog powered by `GLTFLoader` + `OrbitControls`.
+
+| Explorer with Download .glb button (Desktop) | Area Selection & Presets (Desktop) |
+|---|---|
+| ![Desktop Explorer showing the green Download .glb button on the map and Export 3D (.glb) open at the top of the panel](docs/glb-export/desktop-home.png) | ![Desktop Explorer showing an active 3x3 chunk selection box, floating selection toolbar, and Export 3D (.glb) controls](docs/glb-export/desktop-select.png) |
+
+| Interactive Three.js 3D `.glb` Preview |
+|---|
+| ![Interactive Three.js GLTFLoader preview rendering the exported 2.10 MB binary .glb model with trees, water pond, stone cutaway walls, and cave](docs/glb-export/desktop-preview3d.png) |
+
+| Mobile Map View (`360×740`) | Mobile Selection Mode (`360×740`) |
+|---|---|
+| ![Mobile Explorer showing the Download .glb button cleanly positioned above Map/3D/Fly](docs/glb-export/mobile-home.png) | ![Mobile Explorer showing the selection toolbar cleanly stacked above the zoom buttons](docs/glb-export/mobile-select.png) |
+
 ## 🧰 The tools
 
 Everything is at **[seedcraft.app](https://seedcraft.app/)**. Every tool runs in your browser and every result has its own link.
