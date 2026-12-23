@@ -68,8 +68,7 @@ function setSelection(next, {syncInputs = true} = {}) {
     const norm = next ? normalizeBox(next, {dim, snapChunks: prefs.snapChunks && !next._raw}) : null;
     if (norm && sameBox(norm, selection)) return;
     selection = norm;
-    if (syncInputs) addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+    if (syncInputs) syncUI();
 }
 
 function setSelectMode(on) {
@@ -91,8 +90,7 @@ function setSelectMode(on) {
             ? 'Select mode on: drag handles to resize, drag inside to move, or drag outside to redraw'
             : 'Select mode on: drag across the map to choose the area to export');
     }
-    addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+    syncUI();
 }
 
 // ---- mount UI inside #sec-export -----------------------------------------------------------------------------------------
@@ -308,8 +306,7 @@ const BOUND_KEYS = [['expX0', 'x0'], ['expX1', 'x1'], ['expZ0', 'z0'], ['expZ1',
 for (const [id, key] of BOUND_KEYS) {
     $(id)?.addEventListener('change', () => {
         const val = Number($(id).value);
-        if (!Number.isFinite(val)) return addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+        if (!Number.isFinite(val)) return syncUI();
         const a = app(), p = a?.fly ?? a?.cam ?? {x: 0, z: 0};
         const [minY, maxY] = dimYRange(curDim());
         const base = selection ? {...selection} : boxAroundPoint(p.x, p.z, 5, minY, maxY, curDim());
@@ -384,8 +381,7 @@ addEventListener('app-dimension', e => {
     selection = null;
     dragState = null;
     hoverHandle = null;
-    addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+    syncUI();
 });
 
 // Refresh Loaded button / X-ray slice preset periodically only when the Export section is open
@@ -475,8 +471,7 @@ function pointerMove(e, view3d = false) {
 function pointerUp(e) {
     if (!dragState || dragState.id !== e.pointerId) return false;
     dragState = null;
-    addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+    syncUI();
     return true;
 }
 
@@ -644,8 +639,7 @@ async function runExport({preview = false} = {}) {
     const signal = exportAbort.signal;
     const resEl = $('expResult');
     if (resEl) { resEl.hidden = true; resEl.textContent = ''; resEl.classList.remove('bad'); }
-    addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+    syncUI();
 
     try {
         const box = {...selection};
@@ -716,8 +710,7 @@ syncUI();
         exporting = false;
         exportAbort = null;
         setTimeout(hideProgress, 900);
-        addEventListener('resize', () => { if (selectMode) syncUI(); });
-syncUI();
+        syncUI();
     }
 }
 
