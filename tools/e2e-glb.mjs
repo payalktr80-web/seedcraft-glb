@@ -130,12 +130,24 @@ try {
     }));
     console.log('Explorer state:', state);
 
-    // 3. Open Export 3D (.glb) section & turn on Select area
-    await page.evaluate(() => {
-        const sec = document.getElementById('sec-export');
-        sec.open = true;
-        sec.scrollIntoView({block: 'start'});
-    });
+    // 3. Verify Export 3D (.glb) is immediately open at top AND floating Download .glb button is visible on load
+    const quickVis = await page.isVisible('#exportQuickBtn');
+    const secOpen = await page.evaluate(() => document.getElementById('sec-export')?.open === true);
+    assert.equal(quickVis, true, 'Floating Download .glb button must be visible immediately');
+    assert.equal(secOpen, true, 'Export 3D (.glb) section must be open by default');
+    await page.screenshot({path: path.join(OUT, 'desktop-home.png')});
+
+    // Click the floating Download .glb button — should auto-select 3x3 and enable Download immediately!
+    await page.click('#exportQuickBtn');
+    await page.waitForTimeout(300);
+    const quickSel = await page.evaluate(() => ({
+        sel: globalThis.__mapExport.selection,
+        disabled: document.getElementById('expDownloadBtn').disabled,
+    }));
+    assert.ok(quickSel.sel, 'Clicking Download .glb button should pre-select 3x3 chunks if none selected');
+    assert.equal(quickSel.disabled, false, 'Download .glb in panel must be immediately enabled');
+
+    // Turn on Select area mode
     await page.click('#expSelectBtn');
     await page.waitForSelector('#selectBar:not([hidden])');
     const selectMode = await page.evaluate(() => globalThis.__mapExport.selectMode);
@@ -255,10 +267,14 @@ try {
     assert.ok(previewPixels.w > 0 && previewPixels.h > 0, 'Preview canvas must have non-zero size');
     await page.evaluate(() => document.getElementById('glbPreviewDlg').close());
 
-    // 9. Mobile 360x740 layout check
+    // 9. Mobile 360x740 layout check (both selecting and idle with Download .glb button visible)
     await page.setViewportSize({width: 360, height: 740});
     await page.waitForTimeout(700);
     await page.screenshot({path: path.join(OUT, 'mobile-select.png')});
+    await page.click('#selectBarDone');
+    await page.waitForTimeout(500);
+    assert.equal(await page.isVisible('#exportQuickBtn'), true, 'Mobile Download .glb button must be visible on map');
+    await page.screenshot({path: path.join(OUT, 'mobile-home.png')});
 
     // 10. Check clean console & HTTP responses
     console.log('404s:', notFound);

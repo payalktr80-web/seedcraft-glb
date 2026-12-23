@@ -258,6 +258,16 @@ function syncUI() {
 }
 
 // ---- event wiring --------------------------------------------------------------------------------------------------------
+$('exportQuickBtn')?.addEventListener('click', () => {
+    ui()?.showSection?.('export');
+    if (!selection) {
+        const a = app(), p = a?.fly ?? a?.cam ?? {x: 0, z: 0};
+        const [minY, maxY] = dimYRange(curDim());
+        setSelection(boxAroundPoint(p.x, p.z, 3, minY, maxY, curDim()));
+        say('Selected 3×3 chunks — click Download .glb, or drag on the map to change the area');
+    }
+    $('expDownloadBtn')?.focus?.();
+});
 $('expSelectBtn')?.addEventListener('click', () => setSelectMode(!selectMode));
 $('expClearBtn')?.addEventListener('click', () => { setSelection(null); if ($('expResult')) $('expResult').hidden = true; });
 $('selectBarDone')?.addEventListener('click', () => setSelectMode(false));

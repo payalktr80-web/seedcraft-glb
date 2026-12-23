@@ -65,6 +65,7 @@ const bar = document.querySelector('.site-bar');
       <button class="btn square" id="random" type="button" aria-label="Random seed" data-tip="Random seed\nA random seed, as the game picks one"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="1.2"/><circle cx="10.5" cy="5.5" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="5.5" cy="10.5" r="1.2"/><circle cx="10.5" cy="10.5" r="1.2"/></svg></button></div>
     <form id="gotoForm" class="field" autocomplete="off"><label for="pos">Go to</label><input id="pos" type="text" spellcheck="false" placeholder="x, z"></form>
   </div>
+  ${section('export', 'Export 3D (.glb)', `<div id="expMount" class="exp-box"></div>`, true)}
   ${section('view', 'View', `
     ${select('dimension', 'Dimension', '<option value="overworld">Overworld</option><option value="nether">Nether</option><option value="end">The End</option>')}
     ${select('worldType', 'World type', '<option value="normal">Default</option><option value="large_biomes">Large Biomes</option><option value="amplified">Amplified</option><option value="single_biome">Single Biome</option><option value="flat">Superflat</option>')}
@@ -92,7 +93,6 @@ const bar = document.querySelector('.site-bar');
     <a class="btn wide" id="findSeeds" href="/seed-finder/" data-tip="The seed finder, set up for this version and dimension">Find seeds like this…</a>`, true)}
   ${section('structs', 'Structures', `<div id="finderStructs" class="finder"></div>`)}
   ${section('biomes', 'Biomes', `<div id="finderBiomes" class="finder"></div>`)}
-  ${section('export', 'Export 3D (.glb)', `<div id="expMount" class="exp-box"></div>`)}
   ${section('data', 'Game data', `
     <p class="note strong" id="dataStatus" aria-live="polite">Starting…</p>
     ${select('gameVersion', 'Version', '<option value="release">Latest release</option><option value="snapshot">Latest snapshot</option>')}
@@ -144,6 +144,7 @@ const bar = document.querySelector('.site-bar');
 <div id="maploading" class="surface chrome" role="status" aria-live="polite" hidden><canvas id="maploadingHouse" aria-hidden="true" hidden></canvas><span class="spin" aria-hidden="true"></span><span id="maploadingTxt">Drawing the map…</span></div>
 <div id="viewbar" class="seg surface chrome" role="group" aria-label="View mode">${VIEWS.map(([id, ic, name, tip]) =>
     `<button class="btn" id="${id}" type="button" data-view="${id}" aria-pressed="false" data-tip="${esc(name)}\n${esc(tip)}">${icon(ic)}${name}</button>`).join('')}</div>
+<button class="btn primary chrome" id="exportQuickBtn" type="button" aria-controls="sec-export" data-tip="Select an area and download the map as a 3D .glb file"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M8 1 2 4.5v7L8 15l6-3.5v-7L8 1zm0 1.4 4.2 2.4L8 7.2 3.8 4.8 8 2.4zM3.2 5.9l4.2 2.4v5L3.2 10.9v-5zm9.6 0v5L8.6 13.3v-5l4.2-2.4z"/></svg><span>Download .glb</span></button>
 <div id="minimapBox" class="surface chrome"><canvas id="minimap" role="img" aria-label="Minimap of the whole world, with your view marked. Click to go there"></canvas></div>
 <div id="mapctl" class="chrome">
   <button class="btn" id="zoomIn" type="button" aria-label="Zoom in" data-tip="Zoom in · wheel or +">+</button>
