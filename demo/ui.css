@@ -330,3 +330,34 @@ html:not(.narrow) body.minimap-on #f3 { right: calc(var(--mini) + 2 * var(--edge
 .slice-levels { display: flex; flex-wrap: wrap; gap: var(--s1, 4px); }
 .slice-levels .btn { flex: 0 0 auto; height: 28px; padding: 0 var(--s2); font-size: 12px; }
 .slice-levels .btn[aria-pressed="true"] { border-color: var(--accent, #6fcf5a); color: var(--text); }
+
+/* ---- area selection and binary .glb export (map-export.js) ---- */
+.exp-box { display: flex; flex-direction: column; gap: var(--s2); }
+.exp-box .btn.on { color: var(--text-strong); background: #388539; border-color: #388539; }
+.exp-bounds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.exp-bounds .field > span { flex: none; color: var(--text-muted); font-size: var(--fs-meta); font-weight: 600; min-width: 16px; }
+.exp-bounds .field input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.exp-bounds .field input[type="number"]::-webkit-inner-spin-button,
+.exp-bounds .field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.exp-prog { display: flex; flex-direction: column; gap: var(--s1); }
+.exp-prog-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: var(--fs-meta); color: var(--text); }
+.exp-prog-row .btn { height: 24px; padding: 0 var(--s2); font-size: var(--fs-meta); }
+.exp-bar { height: 6px; width: 100%; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+#expBarFill { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear; }
+#selectBar { position: fixed; bottom: calc(var(--edge) + var(--h) + var(--s2)); left: calc(50% + var(--off, 0px) / 2); transform: translateX(-50%); z-index: 12;
+  display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s2); max-width: calc(100vw - var(--off, 0px) - 2 * var(--edge)); }
+#selectBarTxt { font-size: var(--fs-meta); color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 var(--s1); }
+body.selecting-area #view { cursor: crosshair; }
+body.selecting-area #view:active { cursor: crosshair; }
+.exp-preview-dlg { width: min(860px, calc(100vw - 2 * var(--s4))); padding: var(--s4); }
+.exp-preview-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s2); flex-wrap: wrap; }
+.exp-preview-head h2 { margin: 0; }
+.exp-preview-actions { display: flex; gap: var(--s2); }
+.exp-preview-stage { position: relative; width: 100%; height: min(56vh, 460px); min-height: 240px; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: var(--s2); }
+#glbPreviewCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.exp-preview-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s4); text-align: center; background: rgba(11, 13, 17, 0.72); color: var(--text-strong); font-size: var(--fs-body); }
+.exp-preview-dlg form { margin-top: var(--s3); gap: var(--s2); flex-wrap: wrap; }
+html.narrow #selectBar { bottom: calc(var(--bar-h) + var(--edge) + var(--h) + var(--s2)); left: var(--edge); right: var(--edge); transform: none; max-width: none; }
+html.narrow #selectBarTxt { flex: 1; }
+html.narrow body.panel-open #selectBar { display: none; }
+@media (prefers-reduced-motion: reduce) { #expBarFill { transition: none; } }

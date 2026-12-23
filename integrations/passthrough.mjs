@@ -7,7 +7,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 
 const MIME = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json',
-    '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain'};
+    '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain'};
 
 // The engine's module workers, bundled for the build only: each started worker otherwise fetches and evaluates its ~70
 // modules one import level at a time (~400 ms before the first map tile). In dist/demo/ each of these files is replaced by

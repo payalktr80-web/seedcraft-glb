@@ -989,7 +989,7 @@ const chunks = new Map(), chunkAt = (cx, cz) => { const c = chunks.get(cx + ',' 
 const pendingTerrain = new Set(), terrainSkip = new Set();
 let saveBlocks = null, saveGen = 0;   // the visitor's save whose blocks are shown (setSaveBlocks)
 const pendingSaved = new Set();
-const pendingRelight = new Set(), relightWanted = new Set(), pendingChunks = new Set(), tiles = new Map(), pendingTiles = new Set(), mapTiles = new Map(), pendingMap = new Set(), uploads = [];
+const pendingRelight = new Set(), relightWanted = new Set(), pendingChunks = new Set(), exportJobs = new Set(), tiles = new Map(), pendingTiles = new Set(), mapTiles = new Map(), pendingMap = new Set(), uploads = [];
 let gpuBytes = 0, mapEpoch = 0;   // mapEpoch: the 2D map's own epoch (it can outlive a change of game data)
 const stats = {jobMs: {}, conducted: 0, condFinals: 0, savedTiles: 0, exactCounters: [], genMs: [], relit: 0, relitCached: 0, relitMs: [], chunksBuilt: 0, recent: [], done: [], tilesBuilt: 0, mapBuilt: 0, bench: null, benchResult: ''};
 // one vertex array for every chunk: no attributes, only the shared index buffer (faces come from each chunk's texture)
@@ -1477,7 +1477,7 @@ function cancelStale() {
     if (!pool || pool.inline || !pool.running.size) return;
     const want = desiredChunkKeys.length > 0, ccx = Math.floor(cam.x / 16), ccz = Math.floor(cam.z / 16), R = opts.radius + 2;
     for (const [id, j] of pool.running) {
-        if (j.type === 'lod' || j.type === 'biome' || j.cancel) continue;   // the far view's nodes: only the epoch stops them (lod-view.js picks them); map tiles: the map's own calls
+        if (j.type === 'lod' || j.type === 'biome' || j.cancel || exportJobs.has(id)) continue;   // the far view's nodes: only the epoch stops them (lod-view.js picks them); map tiles: the map's own calls; exportJobs: active .glb export
         if (!want || (j.cx - ccx) ** 2 + (j.cz - ccz) ** 2 > R * R) pool.cancel(id);
     }
 }
@@ -1997,6 +1997,8 @@ function drawMap(W, H, dpr) {
         for (const [t, sx, sy] of labels) {
             if (placed.some(([x, y]) => Math.abs(x - sx) < 130 * dpr && Math.abs(y - sy) < 16 * dpr)) continue; placed.push([sx, sy]); ctx.lineWidth = 3 * dpr; ctx.strokeStyle = '#11161b'; ctx.strokeText(t, sx + 9 * dpr, sy); ctx.fillStyle = '#fff'; ctx.fillText(t, sx + 9 * dpr, sy); }
     }
+    // map-export.js: interactive selection box overlay, handles and size badge (works on both exact and stand-in worlds)
+    globalThis.__mapExport?.drawMap?.(ctx, {cam, zc, dpr, z, c, s, cxp, cyp, W, H});
 }
 
 // ---- minimap: the area around you (not the whole world: at 160 px a pixel would be ~375,000 blocks), north up, drawn every
@@ -2545,9 +2547,10 @@ function draw3D(c) {
     // chunk borders before the clouds: the clouds write depth, so walls under them would only show in the faint pass
     if (mapLayers.chunks && !holeTest) { gpuBegin('chunk borders'); drawChunkBorders3D(c); gpuEnd(); }
     if (!holeTest && opts.clouds && DIMENSION === 'overworld' && !underground && !underwater) { gpuBegin('clouds'); drawClouds(c, day, skyCol); gpuEnd(); }
-    // finder.js: the structure found or picked, as the outlines of its bounding box and pieces
+    // finder.js: the structure found or picked, as the outlines of its bounding box and pieces; map-export.js: active selection box
     const found = globalThis.__finder?.boxes3D?.();
-    if (found) drawBoxes3D(c, found);
+    const selBoxes = globalThis.__mapExport?.boxes3D?.();
+    if (found || selBoxes) drawBoxes3D(c, [...(found ?? []), ...(selBoxes ?? [])]);
 }
 
 // ---- outlines in 3D (finder.js boxes3D: [{boxes: [[x0, y0, z0, x1, y1, z1] inclusive block coords…], color: '#rrggbb', bb}]) ----
@@ -2880,9 +2883,10 @@ view.addEventListener('pointerdown', e => {
     try { view.setPointerCapture(e.pointerId); } catch { /* already released */ }
     if (touch) {
         touches.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
-        if (touches.size === 2) { drag = null; tap = null; startGesture(); return; }
+        if (touches.size === 2) { globalThis.__mapExport?.pointerCancel?.(); drag = null; tap = null; startGesture(); return; }
         if (touches.size > 2) return;
     }
+    if (globalThis.__mapExport?.pointerDown?.(e, pickIn3D())) { tap = null; drag = null; return; }
     startDrag(e.offsetX, e.offsetY, e.button === 2 || e.shiftKey);
 });
 view.addEventListener('pointermove', e => {
@@ -2903,6 +2907,11 @@ view.addEventListener('pointermove', e => {
         return;
     }
     if (tap && (tap.id !== e.pointerId || Math.hypot(e.offsetX - tap.x, e.offsetY - tap.y) > TAP_PX)) tap = null;
+    if (globalThis.__mapExport?.pointerMove?.(e, pickIn3D())) {
+        const cur = globalThis.__mapExport?.cursor?.(e.offsetX, e.offsetY, pickIn3D());
+        if (cur) view.style.cursor = cur;
+        return;
+    }
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
         touches.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
         if (touches.size >= 2 && gesture) { twoFinger(W, H); return; }
@@ -2932,13 +2941,20 @@ function twoFinger(W, H) {
     }
     Object.assign(g, {a: n.a, b: n.b, mx: n.mx, my: n.my, d: n.d, ang: n.ang});
 }
-/** Over a structure icon the cursor is a pointer: a click opens it. */
+/** Over a structure icon the cursor is a pointer; over a selection handle show its resize cursor. */
 function pointerCursor(e) {
+    if (e.pointerType !== 'touch') {
+        const selCur = globalThis.__mapExport?.cursor?.(e.offsetX, e.offsetY, pickIn3D());
+        if (selCur) { if (view.style.cursor !== selCur) view.style.cursor = selCur; return; }
+    }
     const on = e.pointerType !== 'touch' && !!globalThis.__finder?.hit?.(e.offsetX, e.offsetY, pickIn3D(), PICK_PX);
-    if (on !== (view.style.cursor === 'pointer')) view.style.cursor = on ? 'pointer' : '';
+    const want = on ? 'pointer' : '';
+    if (view.style.cursor !== want) view.style.cursor = want;
 }
 view.addEventListener('pointerleave', () => { mouseAt = null; });
 const endPointer = e => {
+    if (e.type === 'pointerup' && globalThis.__mapExport?.pointerUp?.(e)) { tap = null; drag = null; touches.delete(e.pointerId); return; }
+    if (e.type === 'pointercancel') globalThis.__mapExport?.pointerCancel?.();
     if (e.type === 'pointerup' && tap && tap.id === e.pointerId && (tap.lock || Math.hypot(e.offsetX - tap.x, e.offsetY - tap.y) <= TAP_PX)
         && globalThis.__finder?.tap?.(tap.x, tap.y, pickIn3D(), tap.lock ? AIM_PX : PICK_PX) && tap.lock) { try { document.exitPointerLock?.(); } catch { /* ok */ } }
     if (e.type !== 'pointermove') tap = null;
@@ -3230,6 +3246,138 @@ function blockIcon(name) {
     blockIconCache.set(name, url);
     return url;
 }
+/** Bounds of all final 3D chunks currently loaded on the GPU (inclusive block coords), or null if none. */
+function loadedChunkBounds() {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const ch of chunks.values()) {
+        if (ch.terrain) continue;
+        x0 = Math.min(x0, ch.cx * 16); z0 = Math.min(z0, ch.cz * 16);
+        x1 = Math.max(x1, ch.cx * 16 + 15); z1 = Math.max(z1, ch.cz * 16 + 15);
+    }
+    return Number.isFinite(x0) ? {x0, z0, x1, z1} : null;
+}
+/** Generate (or read from cache) and mesh the requested [cx, cz] chunks for .glb export, returning raw face arrays + gpu tables. */
+async function exportChunks(coords, {signal, onProgress} = {}) {
+    if (!assets) throw new Error('Game data or stand-in world is still loading.');
+    if (!coords?.length) throw new Error('No chunks selected.');
+    if (pool.workers.length === 0 && !pool.inline) pool.start();
+    const myEpoch = epoch, mySeed = seed, myDim = DIMENSION, myCut = netherCut, myXray = xray, myExact = exact, mySv = savedOn();
+    const myCaves = myDim === 'overworld' && !params.has('nocaves');
+    const checkAlive = () => {
+        if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+        if (epoch !== myEpoch || seed !== mySeed || DIMENSION !== myDim || netherCut !== myCut) {
+            throw new Error('The world changed during export. Try again.');
+        }
+    };
+    const runQueued = msg => new Promise((resolve, reject) => {
+        const step = () => {
+            try { checkAlive(); } catch (e) { return reject(e); }
+            let sent = null, settled = false;
+            const onAbort = () => {
+                if (settled) return;
+                settled = true;
+                if (sent) { pool.cancel(sent); exportJobs.delete(sent.id); }
+                reject(new DOMException('Cancelled', 'AbortError'));
+            };
+            const cb = d => {
+                if (sent) exportJobs.delete(sent.id);
+                signal?.removeEventListener('abort', onAbort);
+                if (settled) return;
+                settled = true;
+                if (d?.cancelled) return reject(new DOMException('Cancelled', 'AbortError'));
+                if (d?.failed) return reject(new Error(d.error ?? d.exactUnavailable ?? 'Chunk worker job failed.'));
+                resolve(d);
+            };
+            sent = pool.run(msg, cb);
+            if (!sent) { setTimeout(step, 15); return; }
+            exportJobs.add(sent.id);
+            if (signal) {
+                if (signal.aborted) { onAbort(); return; }
+                signal.addEventListener('abort', onAbort, {once: true});
+            }
+        };
+        step();
+    });
+    const runBatch = async (items, workerFn, concurrency) => {
+        let next = 0, done = 0;
+        const results = new Array(items.length);
+        const runners = Array.from({length: Math.min(concurrency, items.length)}, async () => {
+            while (true) {
+                checkAlive();
+                const i = next++;
+                if (i >= items.length) return;
+                results[i] = await workerFn(items[i], i);
+                done++;
+                if (done % 1 === 0) checkAlive();
+            }
+        });
+        await Promise.all(runners);
+        return results;
+    };
+    const conc = pool.inline ? 1 : Math.max(1, Math.min(pool.size * 2, pool.size + 4));
+    const localEdges = new Map();
+    const savedPayloads = new Map();
+    if (myExact) {
+        for (const [k, e] of edgeStore) localEdges.set(k, e);
+        let genDone = 0;
+        await runBatch(coords, async ([cx, cz]) => {
+            const key = cx + ',' + cz;
+            if (mySv) {
+                const st = mySv.state(myDim, cx, cz);
+                if (st === mySv.SAVED) {
+                    const payload = mySv.payload(myDim, cx, cz);
+                    if (payload) {
+                        const d = await runQueued({type: 'saved', cx, cz, chunk: payload, adopt: true, prefer: ownerOf(cx, cz)});
+                        if (d.full && d.edges?.[0]) {
+                            const e = {...d.edges[0], worker: d.worker};
+                            localEdges.set(key, e);
+                            savedPayloads.set(key, payload);
+                            genDone++; onProgress?.('gen', genDone, coords.length);
+                            return;
+                        }
+                    }
+                }
+            }
+            if (!localEdges.has(key)) {
+                const owner = ownerOf(cx, cz);
+                const d = await runQueued({type: 'gen', cx, cz, prefer: owner});
+                savedNow(cx, cz);
+                if (d.edges) for (const e of d.edges) localEdges.set(e.cx + ',' + e.cz, {...e, worker: d.worker});
+            }
+            genDone++; onProgress?.('gen', genDone, coords.length);
+        }, conc);
+    } else {
+        onProgress?.('gen', coords.length, coords.length);
+    }
+    let meshDone = 0;
+    const out = await runBatch(coords, async ([cx, cz]) => {
+        const key = cx + ',' + cz;
+        const msg = {type: 'chunk', cx, cz, caves: myCaves, ownEdges: myExact, ...showcaseMsg()};
+        if (myXray) msg.xray = myXray;
+        if (myExact) {
+            const own = localEdges.get(key);
+            if (own?.worker >= 0) msg.prefer = own.worker;
+            msg.nb = NB_OFFSETS.map(([dx, dz], k) => {
+                const e = localEdges.get((cx + dx) + ',' + (cz + dz));
+                return e ? {L: e.L, s: e.sides[NB_SIDE[k]]} : null;
+            });
+            const svp = savedPayloads.get(key);
+            if (svp) { msg.savedKey = true; msg.saved = svp; }
+        }
+        const d = await runQueued(msg);
+        meshDone++; onProgress?.('mesh', meshDone, coords.length);
+        return {
+            cx, cz,
+            opaque: d.opaque,
+            groups: d.groups,
+            water: d.water,
+            pal: d.pal ? Int32Array.from(IDENT_PAL, i => d.pal[i] ?? d.pal[0]) : IDENT_PAL,
+            maxY: d.maxY,
+        };
+    }, conc);
+    checkAlive();
+    return {chunks: out, gpu: assets.gpu, seed: mySeed, version: genVersion(), dimension: myDim, xray: !!myXray};
+}
 /** The interface's view of the explorer (ui.js): camera, modes, and the actions behind the hotbar, menus and chat commands. */
 globalThis.__app = {
     cam, opts, params,
@@ -3335,7 +3483,7 @@ globalThis.__app = {
     setSeed, setFov,
     goto(x, z) { x = clampB(x); z = clampB(z); if (fly) { fly.x = x; fly.z = z; } else { cam.x = x; cam.z = z; flight = null; } },
     flyIn: () => $('flyin').click(), flyOut: () => $('flyout').click(), toggleFly: () => { fly ? exitFly() : enterFly(); },
-    structureList, locate, screenshot, mapLayers,
+    structureList, locate, screenshot, mapLayers, loadedChunkBounds, exportChunks,
     /** The ground point (x, z) under a view pixel. */
     pick(px, py) { const [W, H] = sizeOf(); return groundAt(camera(W, H), px, py, W, H); },
     /** Zoom about the middle of the view (factor < 1 zooms in). */

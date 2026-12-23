@@ -42,7 +42,9 @@ interface Props {
   about?: string;
 }
 const t = Astro.props.tool ? toolBySlug(Astro.props.tool) : undefined;
-const path = Astro.url.pathname.replace(/\/*$/, '/');
+const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+const rawPath = Astro.url.pathname.replace(/\/*$/, '/');
+const path = basePrefix && rawPath.startsWith(basePrefix + '/') ? rawPath.slice(basePrefix.length) : rawPath;
 // the tool's own page (not, say, /finder/village/): its words, structured data and help come from src/data/help.ts
 const help = t && path === toolUrl(t) ? helpFor(t.slug) : undefined;
 // a tool's page (the finder's structure pages too) gets the tool's card when there is one; a page's own ogImage wins

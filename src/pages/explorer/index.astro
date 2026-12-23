@@ -120,6 +120,7 @@ generatorFingerprint(); prefetchFirstVisit();
 <link rel="modulepreload" href="/demo/lod-view.js">
 <link rel="modulepreload" href="/demo/lod-voxel.js">
 <link rel="modulepreload" href="/demo/main.js">
+<link rel="modulepreload" href="/demo/map-export.js">
 <link rel="modulepreload" href="/demo/map-pixels.js">
 <link rel="modulepreload" href="/demo/markers.js">
 <link rel="modulepreload" href="/demo/nbt.js">
@@ -127,6 +128,7 @@ generatorFingerprint(); prefetchFirstVisit();
 <link rel="modulepreload" href="/demo/save-open.js">
 <link rel="modulepreload" href="/demo/schematic.js">
 <link rel="modulepreload" href="/demo/seed.js">
+<link rel="modulepreload" href="/demo/selection.js">
 <link rel="modulepreload" href="/demo/slime.js">
 <link rel="modulepreload" href="/demo/spawn-api.js">
 <link rel="modulepreload" href="/demo/spawn-layer.js">
@@ -183,12 +185,20 @@ generatorFingerprint(); prefetchFirstVisit();
   drawWordmarks();
 </script>
 <script>
-  // the site's shared searchable dropdown and item icons for the Explorer's own interface (demo/ui.js, not bundled: the x-ray
-  // Filter's block picker), handed over on globalThis; ui.js waits for 'site-ui' if it starts first
+  // the site's shared searchable dropdown, item icons and lazy-loaded Three.js .glb exporter/previewer for the Explorer's
+  // own interface (demo/ui.js, demo/map-export.js, not bundled), handed over on globalThis; they wait for 'site-ui' if needed
   import '../../styles/combo.css';
   import {combo} from '../../lib/combo';
   import {itemIcons} from '../../lib/item-icons';
-  (globalThis as any).__siteUi = {combo, itemIcons};
+  let glbModP: Promise<typeof import('../../lib/glb-export')> | null = null;
+  const loadGlb = () => (glbModP ??= import('../../lib/glb-export'));
+  const glb = {
+    exportMapGlb: (input: any) => loadGlb().then(m => m.exportMapGlb(input)),
+    downloadGlbBlob: (buffer: ArrayBuffer, filename: string) => loadGlb().then(m => m.downloadGlbBlob(buffer, filename)),
+    openGlbPreview: (canvas: HTMLCanvasElement, buffer: ArrayBuffer) => loadGlb().then(m => m.openGlbPreview(canvas, buffer)),
+    validateGlb: (buffer: ArrayBuffer) => loadGlb().then(m => m.validateGlb(buffer)),
+  };
+  (globalThis as any).__siteUi = {combo, itemIcons, glb};
   dispatchEvent(new Event('site-ui'));
 </script>
 <style is:global>

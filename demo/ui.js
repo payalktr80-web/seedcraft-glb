@@ -92,6 +92,7 @@ const bar = document.querySelector('.site-bar');
     <a class="btn wide" id="findSeeds" href="/seed-finder/" data-tip="The seed finder, set up for this version and dimension">Find seeds like this…</a>`, true)}
   ${section('structs', 'Structures', `<div id="finderStructs" class="finder"></div>`)}
   ${section('biomes', 'Biomes', `<div id="finderBiomes" class="finder"></div>`)}
+  ${section('export', 'Export 3D (.glb)', `<div id="expMount" class="exp-box"></div>`)}
   ${section('data', 'Game data', `
     <p class="note strong" id="dataStatus" aria-live="polite">Starting…</p>
     ${select('gameVersion', 'Version', '<option value="release">Latest release</option><option value="snapshot">Latest snapshot</option>')}
@@ -183,7 +184,7 @@ const bar = document.querySelector('.site-bar');
     <h3>Shortcuts</h3>
     <ul><li>Drag to pan · wheel to zoom · right-drag or Shift-drag to turn and tilt · <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> turn · click or tap a structure icon for its details</li>
       <li><kbd>1</kbd> map · <kbd>2</kbd> 3D · <kbd>3</kbd> or <kbd>F</kbd> fly (click to look, then click with a structure icon in the middle for its details, <kbd>Space</kbd>/<kbd>Shift</kbd> up and down, hold <kbd>R</kbd> for speed)</li>
-      <li>${XRAY_OK ? '<kbd>X</kbd> x-ray (see underground, in 3D or on the map) · ' : ''}<kbd>P</kbd> panel · <kbd>F1</kbd> hide the interface · <kbd>F2</kbd> screenshot · <kbd>F3</kbd> debug overlay · <kbd>Esc</kbd> close / leave fly</li></ul>
+      <li>${XRAY_OK ? '<kbd>X</kbd> x-ray (see underground, in 3D or on the map) · ' : ''}<kbd>B</kbd> select area to export (.glb) · <kbd>P</kbd> panel · <kbd>F1</kbd> hide the interface · <kbd>F2</kbd> screenshot · <kbd>F3</kbd> debug overlay · <kbd>Esc</kbd> close / leave fly</li></ul>
   </div>
   <form method="dialog"><button class="btn primary">Done</button></form>
 </dialog>
