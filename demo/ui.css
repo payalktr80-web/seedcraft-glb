@@ -357,7 +357,8 @@ body.selecting-area #view:active { cursor: crosshair; }
 #glbPreviewCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .exp-preview-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s4); text-align: center; background: rgba(11, 13, 17, 0.72); color: var(--text-strong); font-size: var(--fs-body); }
 .exp-preview-dlg form { margin-top: var(--s3); gap: var(--s2); flex-wrap: wrap; }
-html.narrow #selectBar { bottom: calc(var(--bar-h) + var(--edge) + var(--h) + var(--s2)); left: var(--edge); right: var(--edge); transform: none; max-width: none; }
+html.narrow #selectBar { bottom: calc(var(--bar-h) + var(--h-zoom) * 2 + 2 * var(--edge)); left: var(--edge); right: var(--edge); transform: none; max-width: none; gap: var(--s1); }
+html.narrow #selectBar .btn { padding: 0 var(--s2); }
 html.narrow #selectBarTxt { flex: 1; }
 html.narrow body.panel-open #selectBar { display: none; }
 @media (prefers-reduced-motion: reduce) { #expBarFill { transition: none; } }

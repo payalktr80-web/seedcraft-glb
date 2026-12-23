@@ -68,7 +68,8 @@ function setSelection(next, {syncInputs = true} = {}) {
     const norm = next ? normalizeBox(next, {dim, snapChunks: prefs.snapChunks && !next._raw}) : null;
     if (norm && sameBox(norm, selection)) return;
     selection = norm;
-    if (syncInputs) syncUI();
+    if (syncInputs) addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
 }
 
 function setSelectMode(on) {
@@ -90,7 +91,8 @@ function setSelectMode(on) {
             ? 'Select mode on: drag handles to resize, drag inside to move, or drag outside to redraw'
             : 'Select mode on: drag across the map to choose the area to export');
     }
-    syncUI();
+    addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
 }
 
 // ---- mount UI inside #sec-export -----------------------------------------------------------------------------------------
@@ -246,7 +248,10 @@ function syncUI() {
     if (bar) {
         bar.hidden = !selectMode;
         if (selectMode) {
-            $('selectBarTxt').textContent = has ? `${st.chunksX}×${st.chunksZ} chunks (${st.width}×${st.depth})` : 'Drag on the map to select an area';
+            const compact = innerWidth <= 700;
+            $('selectBarTxt').textContent = has
+                ? (compact ? `${st.chunksX}×${st.chunksZ}` : `${st.chunksX}×${st.chunksZ} chunks (${st.width}×${st.depth})`)
+                : (compact ? 'Drag to select' : 'Drag on the map to select an area');
             $('selectBarClear').hidden = !has;
             $('selectBarDownload').hidden = !has;
             $('selectBarDownload').disabled = !canExport;
@@ -303,7 +308,8 @@ const BOUND_KEYS = [['expX0', 'x0'], ['expX1', 'x1'], ['expZ0', 'z0'], ['expZ1',
 for (const [id, key] of BOUND_KEYS) {
     $(id)?.addEventListener('change', () => {
         const val = Number($(id).value);
-        if (!Number.isFinite(val)) return syncUI();
+        if (!Number.isFinite(val)) return addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
         const a = app(), p = a?.fly ?? a?.cam ?? {x: 0, z: 0};
         const [minY, maxY] = dimYRange(curDim());
         const base = selection ? {...selection} : boxAroundPoint(p.x, p.z, 5, minY, maxY, curDim());
@@ -378,7 +384,8 @@ addEventListener('app-dimension', e => {
     selection = null;
     dragState = null;
     hoverHandle = null;
-    syncUI();
+    addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
 });
 
 // Refresh Loaded button / X-ray slice preset periodically only when the Export section is open
@@ -391,6 +398,7 @@ setInterval(() => {
     }
 }, 500);
 
+addEventListener('resize', () => { if (selectMode) syncUI(); });
 syncUI();
 
 // ---- coordinate helpers for 2D map ---------------------------------------------------------------------------------------
@@ -467,7 +475,8 @@ function pointerMove(e, view3d = false) {
 function pointerUp(e) {
     if (!dragState || dragState.id !== e.pointerId) return false;
     dragState = null;
-    syncUI();
+    addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
     return true;
 }
 
@@ -533,22 +542,27 @@ function drawMap(ctx, v) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 8 resize handles (corners + edge midpoints)
-    const handles = [
-        ['nw', x0, z0], ['n', (x0 + x1) / 2, z0], ['ne', x1, z0],
-        ['e', x1, (z0 + z1) / 2], ['se', x1, z1], ['s', (x0 + x1) / 2, z1],
-        ['sw', x0, z1], ['w', x0, (z0 + z1) / 2],
-    ];
-    const rCorner = (selectMode ? 5 : 4) * dpr, rEdge = 3.5 * dpr;
-    for (const [id, hx, hz] of handles) {
-        const [sx, sy] = worldToScreen(v, hx, hz);
-        const active = (dragState?.handle === id) || (!dragState && hoverHandle === id);
-        const r = (id.length === 2 ? rCorner : rEdge) + (active ? 1.5 * dpr : 0);
-        ctx.fillStyle = active ? '#ffffff' : strokeCol;
-        ctx.strokeStyle = '#0b0d11';
-        ctx.lineWidth = 1.5 * dpr;
-        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
-        ctx.strokeRect(sx - r, sy - r, r * 2, r * 2);
+    // Resize handles: hide crowded midpoint/corner squares when the box is tiny on screen so the selection reads cleanly.
+    const boxWpx = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const boxHpx = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
+    const minSidePx = Math.min(boxWpx, boxHpx);
+    if (minSidePx >= 18 * dpr) {
+        const showEdges = minSidePx >= 52 * dpr;
+        const handles = [
+            ['nw', x0, z0], ['ne', x1, z0], ['se', x1, z1], ['sw', x0, z1],
+            ...(showEdges ? [['n', (x0 + x1) / 2, z0], ['e', x1, (z0 + z1) / 2], ['s', (x0 + x1) / 2, z1], ['w', x0, (z0 + z1) / 2]] : []),
+        ];
+        const rCorner = (selectMode ? 5 : 4) * dpr, rEdge = 3.5 * dpr;
+        for (const [id, hx, hz] of handles) {
+            const [sx, sy] = worldToScreen(v, hx, hz);
+            const active = (dragState?.handle === id) || (!dragState && hoverHandle === id);
+            const r = (id.length === 2 ? rCorner : rEdge) + (active ? 1.5 * dpr : 0);
+            ctx.fillStyle = active ? '#ffffff' : strokeCol;
+            ctx.strokeStyle = '#0b0d11';
+            ctx.lineWidth = 1.5 * dpr;
+            ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+            ctx.strokeRect(sx - r, sy - r, r * 2, r * 2);
+        }
     }
 
     // Live dimensions pill positioned above the top midpoint of the selection
@@ -630,7 +644,8 @@ async function runExport({preview = false} = {}) {
     const signal = exportAbort.signal;
     const resEl = $('expResult');
     if (resEl) { resEl.hidden = true; resEl.textContent = ''; resEl.classList.remove('bad'); }
-    syncUI();
+    addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
 
     try {
         const box = {...selection};
@@ -701,7 +716,8 @@ async function runExport({preview = false} = {}) {
         exporting = false;
         exportAbort = null;
         setTimeout(hideProgress, 900);
-        syncUI();
+        addEventListener('resize', () => { if (selectMode) syncUI(); });
+syncUI();
     }
 }
 
